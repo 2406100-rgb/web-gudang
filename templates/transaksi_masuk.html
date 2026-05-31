@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+
+{% block title %}Barang Masuk - Gudangku{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h3 class="fw-bold mb-1">Transaksi Barang Masuk</h3>
+        <p class="text-muted mb-0">Catat penerimaan barang masuk ke dalam gudang.</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Entry Form -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm" style="border-radius: var(--radius-md);">
+            <div class="card-header bg-white border-bottom p-4">
+                <h5 class="fw-bold mb-0 text-dark"><i class="fas fa-plus-circle text-success me-2"></i>Catat Barang Masuk</h5>
+            </div>
+            <div class="card-body p-4">
+                <form action="{{ url_for('transaksi_masuk_add') }}" method="POST" id="formMasuk">
+                    <!-- Barang Autocomplete -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Pilih Barang</label>
+                        <div class="autocomplete-wrapper position-relative">
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="fas fa-search text-muted"></i></span>
+                                <input type="text"
+                                    class="form-control"
+                                    id="masukBarangSearch"
+                                    placeholder="Ketik nama atau kode barang..."
+                                    autocomplete="off"
+                                    required>
+                            </div>
+                            <div id="masukBarangDropdown" class="autocomplete-dropdown shadow" style="display:none;">
+                                <!-- Options injected by JS -->
+                            </div>
+                        </div>
+                        <input type="hidden" name="id_barang" id="masukBarangId">
+                        <div id="masukBarangInfo" class="mt-2" style="display:none;">
+                            <div class="alert alert-info p-2 mb-0" style="font-size:0.82rem;">
+                                <i class="fas fa-box me-1"></i>
+                                <span id="masukBarangInfoText"></span>
+                            </div>
+                        </div>
+                        <div id="masukBarangError" class="text-danger mt-1" style="display:none; font-size:0.82rem;">
+                            <i class="fas fa-exclamation-circle me-1"></i> Pilih barang dari daftar yang tersedia.
+                        </div>
+                    </div>
+
+                    <!-- Jumlah -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Jumlah Masuk</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" name="jumlah" id="masukJumlah" min="1" placeholder="0" required>
+                            <span class="input-group-text bg-light text-muted" id="masukSatuan">Pcs</span>
+                        </div>
+                    </div>
+
+                    <!-- Tanggal -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Tanggal Masuk</label>
+                        <input type="date" class="form-control" name="tanggal_masuk" id="masukTanggal" required>
+                    </div>
+
+                    <!-- Supplier -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nama Supplier</label>
+                        <input type="text" class="form-control" name="supplier" placeholder="Nama perusahaan / pemasok" required autocomplete="off">
+                    </div>
+
+                    <!-- No Referensi -->
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">No. Referensi / Surat Jalan</label>
+                        <input type="text" class="form-control" name="no_referensi" placeholder="Contoh: PO-2026-0001" required autocomplete="off">
+                    </div>
+
+                    <button type="submit" id="masukSubmitBtn" class="btn btn-success w-100 btn-icon justify-content-center">
+                        <i class="fas fa-save"></i> Simpan Barang Masuk
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Table -->
+    <div class="col-lg-8">
+        <div class="custom-table-card">
+            <div class="card-header bg-white border-bottom p-4 d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0 text-dark"><i class="fas fa-list-check text-secondary me-2"></i>Riwayat Transaksi Masuk</h5>
+                <span class="badge bg-success bg-opacity-10 text-success fw-semibold">{{ transaksi_list|length }} transaksi</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Tanggal</th>
+                            <th>Barang</th>
+                            <th>Jumlah</th>
+                            <th>Supplier</th>
+                            <th>No. Ref</th>
+                            <th>Oleh</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in transaksi_list %}
+                        <tr>
+                            <td><span class="text-muted" style="font-size:0.88rem;">{{ t.tanggal_masuk }}</span></td>
+                            <td>
+                                <div><strong>{{ t.nama_barang }}</strong></div>
+                                <span class="badge bg-secondary font-monospace" style="font-size: 0.7rem;">{{ t.kode_barang }}</span>
+                            </td>
+                            <td><span class="text-success fw-bold font-monospace">+{{ t.jumlah }}</span></td>
+                            <td><span style="font-size:0.88rem;">{{ t.supplier }}</span></td>
+                            <td><span class="text-muted font-monospace" style="font-size:0.82rem">{{ t.no_referensi }}</span></td>
+                            <td><span class="badge bg-light text-dark">@{{ t.username }}</span></td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-5">
+                                <i class="fas fa-clock-rotate-left fs-3 mb-2 d-block text-secondary"></i>
+                                Belum ada riwayat transaksi masuk.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Data barang dari server
+    const daftarBarangMasuk = {{ barang_list | tojson }};
+
+    // Set default date to today
+    const masukTanggal = document.getElementById('masukTanggal');
+    if (masukTanggal && !masukTanggal.value) {
+        masukTanggal.value = new Date().toLocaleDateString('en-CA');
+    }
+
+    // Autocomplete Setup
+    const searchInput   = document.getElementById('masukBarangSearch');
+    const hiddenId      = document.getElementById('masukBarangId');
+    const dropdown      = document.getElementById('masukBarangDropdown');
+    const infoBox       = document.getElementById('masukBarangInfo');
+    const infoText      = document.getElementById('masukBarangInfoText');
+    const errorBox      = document.getElementById('masukBarangError');
+    const satuanLabel   = document.getElementById('masukSatuan');
+
+    let selectedBarang = null;
+
+    function renderDropdown(query) {
+        const q = query.toLowerCase().trim();
+        const filtered = q.length === 0
+            ? daftarBarangMasuk
+            : daftarBarangMasuk.filter(b =>
+                b.nama_barang.toLowerCase().includes(q) ||
+                b.kode_barang.toLowerCase().includes(q)
+            );
+
+        if (filtered.length === 0) {
+            dropdown.innerHTML = '<div class="ac-item ac-empty">Barang tidak ditemukan</div>';
+        } else {
+            dropdown.innerHTML = filtered.slice(0, 15).map(b => `
+                <div class="ac-item" data-id="${b.id_barang}" data-nama="${b.nama_barang}" data-kode="${b.kode_barang}" data-stok="${b.stok}" data-satuan="${b.satuan}">
+                    <div class="ac-item-name">${b.nama_barang}</div>
+                    <div class="ac-item-meta">
+                        <span class="badge bg-secondary font-monospace" style="font-size:0.7rem;">${b.kode_barang}</span>
+                        <span class="ms-2 text-muted" style="font-size:0.8rem;">Stok: <strong class="${b.stok <= b.stok_minimum ? 'text-danger' : 'text-success'}">${b.stok}</strong> ${b.satuan}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        dropdown.style.display = 'block';
+
+        // Bind click events
+        dropdown.querySelectorAll('.ac-item[data-id]').forEach(item => {
+            item.addEventListener('mousedown', function(e) {
+                e.preventDefault();
+                selectBarang(this);
+            });
+        });
+    }
+
+    function selectBarang(item) {
+        const id    = item.getAttribute('data-id');
+        const nama  = item.getAttribute('data-nama');
+        const kode  = item.getAttribute('data-kode');
+        const stok  = item.getAttribute('data-stok');
+        const satuan= item.getAttribute('data-satuan');
+
+        selectedBarang = { id, nama, kode, stok: parseInt(stok), satuan };
+
+        searchInput.value = `${nama} (${kode})`;
+        hiddenId.value    = id;
+        satuanLabel.textContent = satuan;
+
+        infoText.innerHTML = `Stok saat ini: <strong>${stok} ${satuan}</strong>`;
+        infoBox.style.display = 'block';
+        errorBox.style.display = 'none';
+        dropdown.style.display = 'none';
+    }
+
+    function clearSelection() {
+        selectedBarang = null;
+        hiddenId.value = '';
+        infoBox.style.display = 'none';
+        satuanLabel.textContent = 'Pcs';
+    }
+
+    searchInput.addEventListener('focus', function() {
+        renderDropdown(this.value);
+    });
+
+    searchInput.addEventListener('input', function() {
+        clearSelection();
+        renderDropdown(this.value);
+    });
+
+    searchInput.addEventListener('blur', function() {
+        setTimeout(() => { dropdown.style.display = 'none'; }, 150);
+        // Show error if nothing selected
+        if (!hiddenId.value) {
+            errorBox.style.display = 'block';
+        }
+    });
+
+    // Prevent form submit if barang not selected
+    document.getElementById('formMasuk').addEventListener('submit', function(e) {
+        if (!hiddenId.value) {
+            e.preventDefault();
+            errorBox.style.display = 'block';
+            searchInput.focus();
+        }
+    });
+</script>
+{% endblock %}

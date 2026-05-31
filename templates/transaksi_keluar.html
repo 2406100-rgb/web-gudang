@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+
+{% block title %}Barang Keluar - Gudangku{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h3 class="fw-bold mb-1">Transaksi Barang Keluar</h3>
+        <p class="text-muted mb-0">Catat pengeluaran barang dari gudang.</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Entry Form -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm" style="border-radius: var(--radius-md);">
+            <div class="card-header bg-white border-bottom p-4">
+                <h5 class="fw-bold mb-0 text-dark"><i class="fas fa-minus-circle text-danger me-2"></i>Catat Barang Keluar</h5>
+            </div>
+            <div class="card-body p-4">
+                <form action="{{ url_for('transaksi_keluar_add') }}" method="POST" id="formKeluar">
+                    <!-- Barang Autocomplete -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Pilih Barang</label>
+                        <div class="autocomplete-wrapper position-relative">
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="fas fa-search text-muted"></i></span>
+                                <input type="text"
+                                    class="form-control"
+                                    id="keluarBarangSearch"
+                                    placeholder="Ketik nama atau kode barang..."
+                                    autocomplete="off"
+                                    required>
+                            </div>
+                            <div id="keluarBarangDropdown" class="autocomplete-dropdown shadow" style="display:none;">
+                                <!-- Options injected by JS -->
+                            </div>
+                        </div>
+                        <input type="hidden" name="id_barang" id="keluarBarangId">
+                        <div id="keluarBarangInfo" class="mt-2" style="display:none;">
+                            <div class="alert alert-info p-2 mb-0" style="font-size:0.82rem;">
+                                <i class="fas fa-box me-1"></i>
+                                Stok tersedia: <span id="keluarStokInfo" class="fw-bold text-success"></span>
+                            </div>
+                        </div>
+                        <div id="keluarBarangError" class="text-danger mt-1" style="display:none; font-size:0.82rem;">
+                            <i class="fas fa-exclamation-circle me-1"></i> Pilih barang dari daftar yang tersedia.
+                        </div>
+                    </div>
+
+                    <!-- Jumlah -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Jumlah Keluar</label>
+                        <div class="input-group">
+                            <input id="keluarJumlah" type="number" class="form-control" name="jumlah" min="1" placeholder="0" required>
+                            <span class="input-group-text bg-light text-muted" id="keluarSatuan">Pcs</span>
+                        </div>
+                        <!-- Client-side Stock Warning -->
+                        <div id="keluarStockWarning" class="alert alert-danger p-2 mt-2" style="display: none; font-size: 0.82rem;">
+                            <i class="fas fa-exclamation-triangle me-1"></i>
+                            <span id="keluarStockWarningText"></span>
+                        </div>
+                    </div>
+
+                    <!-- Tanggal -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Tanggal Keluar</label>
+                        <input type="date" class="form-control" name="tanggal_keluar" id="keluarTanggal" required>
+                    </div>
+
+                    <!-- Tujuan -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Tujuan Pengiriman</label>
+                        <input type="text" class="form-control" name="tujuan" placeholder="Nama cabang / penerima / departemen" required autocomplete="off">
+                    </div>
+
+                    <!-- No Referensi -->
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">No. Referensi / Dokumen</label>
+                        <input type="text" class="form-control" name="no_referensi" placeholder="Contoh: DO-2026-0001" required autocomplete="off">
+                    </div>
+
+                    <button id="keluarSubmitBtn" type="submit" class="btn btn-danger w-100 btn-icon justify-content-center">
+                        <i class="fas fa-save"></i> Simpan Barang Keluar
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Table -->
+    <div class="col-lg-8">
+        <div class="custom-table-card">
+            <div class="card-header bg-white border-bottom p-4 d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0 text-dark"><i class="fas fa-list-check text-secondary me-2"></i>Riwayat Transaksi Keluar</h5>
+                <span class="badge bg-danger bg-opacity-10 text-danger fw-semibold">{{ transaksi_list|length }} transaksi</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Tanggal</th>
+                            <th>Barang</th>
+                            <th>Jumlah</th>
+                            <th>Tujuan</th>
+                            <th>No. Ref</th>
+                            <th>Oleh</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in transaksi_list %}
+                        <tr>
+                            <td><span class="text-muted" style="font-size:0.88rem;">{{ t.tanggal_keluar }}</span></td>
+                            <td>
+                                <div><strong>{{ t.nama_barang }}</strong></div>
+                                <span class="badge bg-secondary font-monospace" style="font-size: 0.7rem;">{{ t.kode_barang }}</span>
+                            </td>
+                            <td><span class="text-danger fw-bold font-monospace">-{{ t.jumlah }}</span></td>
+                            <td><span style="font-size:0.88rem;">{{ t.tujuan }}</span></td>
+                            <td><span class="text-muted font-monospace" style="font-size:0.82rem">{{ t.no_referensi }}</span></td>
+                            <td><span class="badge bg-light text-dark">@{{ t.username }}</span></td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-5">
+                                <i class="fas fa-clock-rotate-left fs-3 mb-2 d-block text-secondary"></i>
+                                Belum ada riwayat transaksi keluar.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Data barang dari server
+    const daftarBarangKeluar = {{ barang_list | tojson }};
+
+    // Set default date to today
+    const keluarTanggal = document.getElementById('keluarTanggal');
+    if (keluarTanggal && !keluarTanggal.value) {
+        keluarTanggal.value = new Date().toLocaleDateString('en-CA');
+    }
+
+    // Autocomplete elements
+    const searchInput   = document.getElementById('keluarBarangSearch');
+    const hiddenId      = document.getElementById('keluarBarangId');
+    const dropdown      = document.getElementById('keluarBarangDropdown');
+    const infoBox       = document.getElementById('keluarBarangInfo');
+    const stokInfo      = document.getElementById('keluarStokInfo');
+    const errorBox      = document.getElementById('keluarBarangError');
+    const satuanLabel   = document.getElementById('keluarSatuan');
+    const jumlahInput   = document.getElementById('keluarJumlah');
+    const stockWarning  = document.getElementById('keluarStockWarning');
+    const warningText   = document.getElementById('keluarStockWarningText');
+    const submitBtn     = document.getElementById('keluarSubmitBtn');
+
+    let selectedBarang = null;
+
+    function renderDropdown(query) {
+        const q = query.toLowerCase().trim();
+        const filtered = q.length === 0
+            ? daftarBarangKeluar
+            : daftarBarangKeluar.filter(b =>
+                b.nama_barang.toLowerCase().includes(q) ||
+                b.kode_barang.toLowerCase().includes(q)
+            );
+
+        if (filtered.length === 0) {
+            dropdown.innerHTML = '<div class="ac-item ac-empty">Barang tidak ditemukan</div>';
+        } else {
+            dropdown.innerHTML = filtered.slice(0, 15).map(b => {
+                const stokClass = b.stok <= b.stok_minimum ? 'text-danger' : 'text-success';
+                const stokWarn  = b.stok <= b.stok_minimum ? ' <span class="badge bg-warning text-dark ms-1" style="font-size:0.65rem;">Stok Rendah</span>' : '';
+                return `
+                    <div class="ac-item" data-id="${b.id_barang}" data-nama="${b.nama_barang}" data-kode="${b.kode_barang}" data-stok="${b.stok}" data-satuan="${b.satuan}">
+                        <div class="ac-item-name">${b.nama_barang}${stokWarn}</div>
+                        <div class="ac-item-meta">
+                            <span class="badge bg-secondary font-monospace" style="font-size:0.7rem;">${b.kode_barang}</span>
+                            <span class="ms-2 text-muted" style="font-size:0.8rem;">Stok: <strong class="${stokClass}">${b.stok}</strong> ${b.satuan}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        dropdown.style.display = 'block';
+
+        dropdown.querySelectorAll('.ac-item[data-id]').forEach(item => {
+            item.addEventListener('mousedown', function(e) {
+                e.preventDefault();
+                selectBarang(this);
+            });
+        });
+    }
+
+    function selectBarang(item) {
+        const id    = item.getAttribute('data-id');
+        const nama  = item.getAttribute('data-nama');
+        const kode  = item.getAttribute('data-kode');
+        const stok  = parseInt(item.getAttribute('data-stok'));
+        const satuan= item.getAttribute('data-satuan');
+
+        selectedBarang = { id, nama, kode, stok, satuan };
+
+        searchInput.value = `${nama} (${kode})`;
+        hiddenId.value    = id;
+        satuanLabel.textContent = satuan;
+
+        stokInfo.textContent = `${stok} ${satuan}`;
+        stokInfo.className = stok <= 0 ? 'fw-bold text-danger' : 'fw-bold text-success';
+        infoBox.style.display = 'block';
+        errorBox.style.display = 'none';
+        dropdown.style.display = 'none';
+
+        // Validate current jumlah input against selected stock
+        validateStok();
+    }
+
+    function clearSelection() {
+        selectedBarang = null;
+        hiddenId.value = '';
+        infoBox.style.display = 'none';
+        satuanLabel.textContent = 'Pcs';
+        stockWarning.style.display = 'none';
+        submitBtn.removeAttribute('disabled');
+    }
+
+    function validateStok() {
+        if (!selectedBarang) return;
+        const jumlah = parseInt(jumlahInput.value || '0');
+        if (jumlah > 0 && jumlah > selectedBarang.stok) {
+            warningText.textContent = `Stok tidak mencukupi! Stok tersedia: ${selectedBarang.stok} ${selectedBarang.satuan}`;
+            stockWarning.style.display = 'block';
+            submitBtn.setAttribute('disabled', 'true');
+        } else {
+            stockWarning.style.display = 'none';
+            submitBtn.removeAttribute('disabled');
+        }
+    }
+
+    searchInput.addEventListener('focus', function() {
+        renderDropdown(this.value);
+    });
+
+    searchInput.addEventListener('input', function() {
+        clearSelection();
+        renderDropdown(this.value);
+    });
+
+    searchInput.addEventListener('blur', function() {
+        setTimeout(() => { dropdown.style.display = 'none'; }, 150);
+        if (!hiddenId.value) {
+            errorBox.style.display = 'block';
+        }
+    });
+
+    jumlahInput.addEventListener('input', validateStok);
+
+    // Prevent form submit if barang not selected
+    document.getElementById('formKeluar').addEventListener('submit', function(e) {
+        if (!hiddenId.value) {
+            e.preventDefault();
+            errorBox.style.display = 'block';
+            searchInput.focus();
+            return;
+        }
+        // Final stock check
+        const jumlah = parseInt(jumlahInput.value || '0');
+        if (selectedBarang && jumlah > selectedBarang.stok) {
+            e.preventDefault();
+            warningText.textContent = `Stok tidak mencukupi! Stok tersedia: ${selectedBarang.stok} ${selectedBarang.satuan}`;
+            stockWarning.style.display = 'block';
+        }
+    });
+</script>
+{% endblock %}

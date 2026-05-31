@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block title %}Laporan Inventaris - Gudangku{% endblock %}
+
+{% block content %}
+<div class="row mb-4 align-items-center no-print">
+    <div class="col-sm-6">
+        <h3 class="fw-bold mb-1">Laporan Inventaris</h3>
+        <p class="text-muted mb-0">Lihat, saring, dan ekspor laporan stok barang dan transaksi.</p>
+    </div>
+    <div class="col-sm-6 text-sm-end mt-3 mt-sm-0 d-flex gap-2 justify-content-sm-end">
+        <button onclick="exportLaporanExcel(getActiveTableId(), getActiveTitle())" class="btn btn-outline-success btn-icon">
+            <i class="fas fa-file-excel"></i> Ekspor Excel
+        </button>
+        <button onclick="exportLaporanPDF()" class="btn btn-primary btn-icon">
+            <i class="fas fa-file-pdf"></i> Ekspor PDF / Cetak
+        </button>
+    </div>
+</div>
+
+<!-- Filters (Hidden on Print) -->
+<div class="card border-0 shadow-sm mb-4 no-print" style="border-radius: var(--radius-md);">
+    <div class="card-body p-4">
+        <h6 class="fw-bold mb-3"><i class="fas fa-filter me-2 text-primary"></i>Saring Laporan</h6>
+        <form method="GET" action="{{ url_for('laporan') }}" class="row g-3 align-items-end">
+            <!-- Period Start -->
+            <div class="col-md-3 col-sm-6">
+                <label class="form-label small fw-medium">Tanggal Mulai</label>
+                <input type="date" class="form-control" name="start_date" value="{{ start_date }}">
+            </div>
+            <!-- Period End -->
+            <div class="col-md-3 col-sm-6">
+                <label class="form-label small fw-medium">Tanggal Selesai</label>
+                <input type="date" class="form-control" name="end_date" value="{{ end_date }}">
+            </div>
+            <!-- Category -->
+            <div class="col-md-3">
+                <label class="form-label small fw-medium">Kategori Barang</label>
+                <select class="form-select" name="kategori_id">
+                    <option value="">Semua Kategori</option>
+                    {% for k in kategori_list %}
+                    <option value="{{ k.id_kategori }}" {% if kategori_id == k.id_kategori|string %}selected{% endif %}>{{ k.nama_kategori }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <!-- Actions -->
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary w-100 btn-icon justify-content-center">
+                    <i class="fas fa-search"></i> Terapkan
+                </button>
+                <a href="{{ url_for('laporan') }}" class="btn btn-secondary btn-icon justify-content-center" title="Reset Filter">
+                    <i class="fas fa-rotate-left"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- PRINT HEADER (Only visible on PDF Print) -->
+<div class="d-none d-print-block mb-4">
+    <div class="text-center pb-3 border-bottom">
+        <h2 class="fw-bold mb-1">LAPORAN INVENTARIS GUDANG</h2>
+        <h5 class="text-muted mb-2">Sistem Gudangku v1.0</h5>
+        <div class="small">
+            {% if start_date or end_date %}
+                Periode: <strong>{{ start_date or 'Awal' }}</strong> s/d <strong>{{ end_date or 'Hari Ini' }}</strong>
+            {% else %}
+                Periode: <strong>Semua Tanggal</strong>
+            {% endif %}
+            | Dicetak: <strong>{{ datetime_now or '31 Mei 2026' }}</strong>
+        </div>
+    </div>
+</div>
+
+<!-- Tabs Control (Hidden on Print) -->
+<ul class="nav nav-pills mb-4 no-print" id="laporanTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="stok-tab" data-bs-toggle="pill" data-bs-target="#tab-stok" type="button" role="tab">
+            <i class="fas fa-box me-2"></i>Status Stok Barang
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="masuk-tab" data-bs-toggle="pill" data-bs-target="#tab-masuk" type="button" role="tab">
+            <i class="fas fa-arrow-down-long me-2"></i>Riwayat Barang Masuk
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="keluar-tab" data-bs-toggle="pill" data-bs-target="#tab-keluar" type="button" role="tab">
+            <i class="fas fa-arrow-up-long me-2"></i>Riwayat Barang Keluar
+        </button>
+    </li>
+</ul>
+
+<!-- Tabs Content -->
+<div class="tab-content" id="laporanTabsContent">
+    <!-- Tab 1: Status Stok -->
+    <div class="tab-pane fade show active" id="tab-stok" role="tabpanel">
+        <div class="custom-table-card">
+            <div class="card-header bg-white p-4 d-print-none">
+                <h5 class="fw-bold mb-0 text-dark">Laporan Status Stok Saat Ini</h5>
+            </div>
+            <div class="table-responsive">
+                <table id="tableLaporanStok" class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Kode Barang</th>
+                            <th>Nama Barang</th>
+                            <th>Kategori</th>
+                            <th>Stok Saat Ini</th>
+                            <th>Stok Minimum</th>
+                            <th>Satuan</th>
+                            <th>Nilai Aset (Rp)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in barang_list %}
+                        <tr class="{% if b.stok <= b.stok_minimum %}low-stock-row{% endif %}">
+                            <td><span class="badge bg-secondary font-monospace">{{ b.kode_barang }}</span></td>
+                            <td><strong>{{ b.nama_barang }}</strong></td>
+                            <td>{{ b.nama_kategori }}</td>
+                            <td class="font-monospace fw-bold {% if b.stok <= b.stok_minimum %}text-danger{% endif %}">{{ b.stok }}</td>
+                            <td class="font-monospace text-muted">{{ b.stok_minimum }}</td>
+                            <td>{{ b.satuan }}</td>
+                            <td class="font-monospace text-end">Rp {{ "{:,.2f}".format(b.stok * b.harga) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">Data barang tidak ditemukan.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 2: Barang Masuk -->
+    <div class="tab-pane fade" id="tab-masuk" role="tabpanel">
+        <div class="custom-table-card">
+            <div class="card-header bg-white p-4 d-print-none">
+                <h5 class="fw-bold mb-0 text-dark">Riwayat Log Penerimaan Barang Masuk</h5>
+            </div>
+            <div class="table-responsive">
+                <table id="tableLaporanMasuk" class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Tanggal</th>
+                            <th>Kode Barang</th>
+                            <th>Nama Barang</th>
+                            <th>Jumlah Masuk</th>
+                            <th>Pemasok / Supplier</th>
+                            <th>No. Referensi</th>
+                            <th>Operator</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tm in masuk_list %}
+                        <tr>
+                            <td>{{ tm.tanggal_masuk }}</td>
+                            <td><span class="badge bg-secondary font-monospace">{{ tm.kode_barang }}</span></td>
+                            <td><strong>{{ tm.nama_barang }}</strong></td>
+                            <td><span class="text-success fw-bold">+{{ tm.jumlah }}</span></td>
+                            <td>{{ tm.supplier }}</td>
+                            <td><span class="font-monospace text-muted" style="font-size:0.85rem">{{ tm.no_referensi }}</span></td>
+                            <td>@{{ tm.username }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">Tidak ada riwayat barang masuk dalam periode ini.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 3: Barang Keluar -->
+    <div class="tab-pane fade" id="tab-keluar" role="tabpanel">
+        <div class="custom-table-card">
+            <div class="card-header bg-white p-4 d-print-none">
+                <h5 class="fw-bold mb-0 text-dark">Riwayat Log Pengeluaran Barang Keluar</h5>
+            </div>
+            <div class="table-responsive">
+                <table id="tableLaporanKeluar" class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Tanggal</th>
+                            <th>Kode Barang</th>
+                            <th>Nama Barang</th>
+                            <th>Jumlah Keluar</th>
+                            <th>Tujuan Pengiriman</th>
+                            <th>No. Referensi</th>
+                            <th>Operator</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tk in keluar_list %}
+                        <tr>
+                            <td>{{ tk.tanggal_keluar }}</td>
+                            <td><span class="badge bg-secondary font-monospace">{{ tk.kode_barang }}</span></td>
+                            <td><strong>{{ tk.nama_barang }}</strong></td>
+                            <td><span class="text-danger fw-bold">-{{ tk.jumlah }}</span></td>
+                            <td>{{ tk.tujuan }}</td>
+                            <td><span class="font-monospace text-muted" style="font-size:0.85rem">{{ tk.no_referensi }}</span></td>
+                            <td>@{{ tk.username }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">Tidak ada riwayat barang keluar dalam periode ini.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function getActiveTableId() {
+        const activeTab = document.querySelector("#laporanTabs .nav-link.active").id;
+        if (activeTab === "stok-tab") return "tableLaporanStok";
+        if (activeTab === "masuk-tab") return "tableLaporanMasuk";
+        if (activeTab === "keluar-tab") return "tableLaporanKeluar";
+        return "tableLaporanStok";
+    }
+
+    function getActiveTitle() {
+        const activeTab = document.querySelector("#laporanTabs .nav-link.active").id;
+        if (activeTab === "stok-tab") return "Laporan_Stok_Barang";
+        if (activeTab === "masuk-tab") return "Laporan_Barang_Masuk";
+        if (activeTab === "keluar-tab") return "Laporan_Barang_Keluar";
+        return "Laporan_Inventaris";
+    }
+</script>
+{% endblock %}

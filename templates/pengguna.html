@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+
+{% block title %}Kelola Pengguna - Gudangku{% endblock %}
+
+{% block content %}
+<div class="row mb-4 align-items-center">
+    <div class="col-sm-6">
+        <h3 class="fw-bold mb-1">Kelola Pengguna</h3>
+        <p class="text-muted mb-0">Kelola akun akses sistem inventaris gudang.</p>
+    </div>
+    <div class="col-sm-6 text-sm-end mt-3 mt-sm-0">
+        <button type="button" class="btn btn-primary btn-icon" data-bs-toggle="modal" data-bs-target="#addUserModal">
+            <i class="fas fa-user-plus"></i> Tambah Pengguna
+        </button>
+    </div>
+</div>
+
+<!-- Table Card -->
+<div class="custom-table-card">
+    <div class="table-responsive">
+        <table id="interactiveTable" class="table align-middle">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th class="sortable">Username</th>
+                    <th class="sortable">Role</th>
+                    <th class="sortable">Status</th>
+                    <th>Dibuat Pada</th>
+                    <th>Login Terakhir</th>
+                    <th class="text-end">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users_list %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="avatar" style="width: 32px; height: 32px; font-size: 0.85rem;">
+                                {{ u.username[0].upper() }}
+                            </div>
+                            <strong>{{ u.username }}</strong>
+                            {% if u.id_user == session['user_id'] %}
+                            <span class="badge bg-info text-dark" style="font-size:0.65rem">Anda</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge badge-role {% if u.role == 'admin' %}bg-primary{% else %}bg-secondary{% endif %}">
+                            {{ u.role }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if u.is_active == 1 %}
+                        <span class="badge bg-success-subtle text-success"><i class="fas fa-check-circle me-1"></i>Aktif</span>
+                        {% else %}
+                        <span class="badge bg-danger-subtle text-danger"><i class="fas fa-ban me-1"></i>Nonaktif</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ u.created_at }}</td>
+                    <td>{{ u.last_login or 'Belum Pernah' }}</td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-2">
+                            <!-- Edit Info -->
+                            <button class="btn btn-sm btn-outline-primary" onclick="openEditModal({{ u | tojson }})" title="Edit Pengguna">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <!-- Reset Password -->
+                            <button class="btn btn-sm btn-outline-warning" onclick="openResetPasswordModal({{ u.id_user }}, '{{ u.username }}')" title="Reset Password">
+                                <i class="fas fa-key"></i>
+                            </button>
+                            <!-- Delete -->
+                            <button class="btn btn-sm btn-outline-danger" onclick="openDeleteModal({{ u.id_user }}, '{{ u.username }}')" {% if u.id_user == session['user_id'] %}disabled{% endif %} title="Hapus Pengguna">
+                                <i class="fas fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ADD USER MODAL -->
+<div class="modal fade" id="addUserModal" tabIndex="-1" aria-labelledby="addUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form action="{{ url_for('pengguna_add') }}" method="POST">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addUserModalLabel"><i class="fas fa-user-plus text-primary me-2"></i>Tambah Akun Pengguna</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Username</label>
+                        <input type="text" class="form-control" name="username" placeholder="Masukkan username unik" required autocomplete="off">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Password Awal (Min. 6 Karakter)</label>
+                        <input type="password" class="form-control" name="password" minlength="6" placeholder="Masukkan password rahasia" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-sm-6 mb-3">
+                            <label class="form-label">Role Akses</label>
+                            <select class="form-select" name="role" required>
+                                <option value="staff" selected>Staff Gudang</option>
+                                <option value="admin">Administrator</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-6 mb-3">
+                            <label class="form-label">Status Akun</label>
+                            <select class="form-select" name="is_active" required>
+                                <option value="1" selected>Aktif / Buka Akses</option>
+                                <option value="0">Nonaktif / Blokir Akses</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-icon">
+                        <i class="fas fa-save"></i> Buat Akun
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- EDIT USER MODAL -->
+<div class="modal fade" id="editUserModal" tabIndex="-1" aria-labelledby="editUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="editUserForm" method="POST">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editUserModalLabel"><i class="fas fa-user-gear text-primary me-2"></i>Edit Informasi Akun (<span id="editUserTitle"></span>)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Role Akses</label>
+                        <select id="edit_role" class="form-select" name="role" required>
+                            <option value="staff">Staff Gudang</option>
+                            <option value="admin">Administrator</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Status Akun</label>
+                        <select id="edit_is_active" class="form-select" name="is_active" required>
+                            <option value="1">Aktif / Buka Akses</option>
+                            <option value="0">Nonaktif / Blokir Akses</option>
+                        </select>
+                    </div>
+                    <div id="selfEditWarning" class="alert alert-warning p-2" style="display: none; font-size: 0.8rem;">
+                        <i class="fas fa-exclamation-triangle me-1"></i> Anda tidak dapat mendowngrade atau menonaktifkan akun Anda sendiri.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-icon">
+                        <i class="fas fa-save"></i> Perbarui
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- RESET PASSWORD MODAL -->
+<div class="modal fade" id="resetPasswordModal" tabIndex="-1" aria-labelledby="resetPasswordModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="resetPasswordForm" method="POST">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="resetPasswordModalLabel"><i class="fas fa-key text-warning me-2"></i>Reset Password (<span id="resetUserTitle"></span>)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Password Baru (Min. 6 Karakter)</label>
+                        <input type="password" class="form-control" name="password" minlength="6" placeholder="Masukkan password baru" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning btn-icon">
+                        <i class="fas fa-key"></i> Reset Password
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- DELETE USER MODAL -->
+<div class="modal fade" id="deleteUserModal" tabIndex="-1" aria-labelledby="deleteUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="deleteUserForm" method="POST">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteUserModalLabel"><i class="fas fa-trash text-danger me-2"></i>Hapus Akun Pengguna</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    Apakah Anda yakin ingin menghapus akun pengguna <strong id="deleteUserName"></strong>? Pengguna ini akan kehilangan seluruh akses sistem.
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger btn-icon">
+                        <i class="fas fa-trash"></i> Hapus Akun
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const editModal = new bootstrap.Modal(document.getElementById('editUserModal'));
+    const resetModal = new bootstrap.Modal(document.getElementById('resetPasswordModal'));
+    const deleteModal = new bootstrap.Modal(document.getElementById('deleteUserModal'));
+
+    const currentUserId = {{ session['user_id'] }};
+
+    function openEditModal(user) {
+        document.getElementById('editUserTitle').textContent = user.username;
+        document.getElementById('edit_role').value = user.role;
+        document.getElementById('edit_is_active').value = user.is_active;
+
+        const warning = document.getElementById('selfEditWarning');
+        const roleSelect = document.getElementById('edit_role');
+        const activeSelect = document.getElementById('edit_is_active');
+
+        if (user.id_user === currentUserId) {
+            warning.style.display = 'block';
+            roleSelect.setAttribute('disabled', 'true');
+            activeSelect.setAttribute('disabled', 'true');
+        } else {
+            warning.style.display = 'none';
+            roleSelect.removeAttribute('disabled');
+            activeSelect.removeAttribute('disabled');
+        }
+
+        document.getElementById('editUserForm').action = `/pengguna/edit/${user.id_user}`;
+        editModal.show();
+    }
+
+    function openResetPasswordModal(id, username) {
+        document.getElementById('resetUserTitle').textContent = username;
+        document.getElementById('resetPasswordForm').action = `/pengguna/reset-password/${id}`;
+        resetModal.show();
+    }
+
+    function openDeleteModal(id, username) {
+        document.getElementById('deleteUserName').textContent = username;
+        document.getElementById('deleteUserForm').action = `/pengguna/delete/${id}`;
+        deleteModal.show();
+    }
+</script>
+{% endblock %}
